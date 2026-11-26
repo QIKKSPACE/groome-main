@@ -7,6 +7,7 @@ import { ToastProvider } from "@/components/ui/toast";
 import BottomNavigation from "@/components/sections/bottom-navigation";
 import Script from "next/script";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { AddressProvider } from "@/contexts/AddressContext";
 import { WebflowProvider } from "@/contexts/WebflowContext";
 import Header from "@/components/sections/header";
 import { LocationProvider } from "@/contexts/LocationContext";
@@ -40,6 +41,7 @@ export default function RootLayout({
             <ToastProvider>
               <ErrorReporter />
               <AuthProvider>
+                <AddressProvider>
                       
               <WebflowProvider>
                 <ServicesProvider>
@@ -65,6 +67,7 @@ export default function RootLayout({
 
               </WebflowProvider>
 
+                </AddressProvider>
               </AuthProvider>
 
               <BottomNavigation />

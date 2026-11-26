@@ -105,16 +105,22 @@ const Footer = () => {
             </h4>
 
             <ul className="space-y-2">
-              {footerLinks.forPartners.map((link, index) => (
-                <li key={index}>
-                  <a
-                    href="#"
-                    className="text-gray-300 hover:text-white text-sm"
-                  >
-                    {link}
-                  </a>
-                </li>
-              ))}
+              {footerLinks.forPartners.map((link, index) => {
+                let href = "#";
+                if (link === "Contact Us") href = "/support";
+                if (link === "My Account") href = "/profile";
+
+                return (
+                  <li key={index}>
+                    <Link
+                      href={href}
+                      className="text-gray-300 hover:text-white text-sm"
+                    >
+                      {link}
+                    </Link>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 

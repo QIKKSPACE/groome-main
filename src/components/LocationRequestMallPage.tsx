@@ -82,7 +82,13 @@ const LocationRequestMallPage: React.FC = () => {
             lat,
             lng,
             pincode: data?.pincode || "",
-            city: data?.address?.city || data?.city || "",
+            city:
+              data?.address?.city ||
+              data?.address?.town ||
+              data?.address?.suburb ||
+              data?.address?.state_district ||
+              data?.city ||
+              "",
             state: data?.address?.state || data?.state || "",
             type: "gps",
           });

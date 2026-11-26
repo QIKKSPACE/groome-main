@@ -15,7 +15,7 @@ export default function Kyc() {
     panNumber: "",
     documentType: "AADHAR_CARD",
   });
-
+//NS UTKAL LABS
   const [panImage, setPanImage] = useState<File | null>(null);
   const [docFrontImage, setDocFrontImage] = useState<File | null>(null);
   const [docBackImage, setDocBackImage] = useState<File | null>(null);

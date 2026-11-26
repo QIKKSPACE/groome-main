@@ -13,6 +13,7 @@ interface PincodeResponse {
   city?: string;
   state?: string;
   message?: string;
+  address?: any;
 }
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://api.thegroome.com";
@@ -77,12 +78,25 @@ const LocationRequest: React.FC = () => {
           // Fetch pincode, city, and state from reverse geocoding endpoint
           const locationData = await getAddressFromCoordinates(lat, lng);
 
+          const resolvedCity =
+            locationData?.address?.city ||
+            locationData?.address?.town ||
+            locationData?.address?.suburb ||
+            locationData?.address?.state_district ||
+            locationData?.city ||
+            "";
+
+          const resolvedState =
+            locationData?.address?.state ||
+            locationData?.state ||
+            "";
+
           updateLocation({
             lat,
             lng,
             pincode: locationData.pincode || "",
-            city: locationData?.address.city || "",
-            state: locationData?.address.state || "",
+            city: resolvedCity,
+            state: resolvedState,
             type: "gps",
           });
 

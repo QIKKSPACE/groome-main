@@ -31,8 +31,8 @@ const AskLocation: React.FC<AskLocationProps> = ({ onClose }) => {
         updateLocation({
           lat: data.lat,
           lng: data.lng,
-          city:data?.city,
-          state:data?.state,
+          city: data?.city || data?.locality || "",
+          state: data?.state || "",
           pincode,
           type: "pincode",  
         });

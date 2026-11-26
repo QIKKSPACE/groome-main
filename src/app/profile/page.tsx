@@ -29,10 +29,12 @@ import {
   Truck
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAddress } from "@/contexts/AddressContext";
 import AffiliateTab from "@/components/AffiliateTab";
 
 const ProfilePage = () => {
   const { user, logout } = useAuth(); // Get user from Auth context
+  const { addresses, primaryAddress, loading: addressesLoading } = useAddress();
   const [activeTab, setActiveTab] = useState<"profile" | "affiliate">("profile");
   console.log(user)
   useEffect(() => {
@@ -59,8 +61,13 @@ const ProfilePage = () => {
     {
       icon: <MapPin className="w-6 h-6 text-purple-600" />,
       title: "Saved Addresses",
-      subtitle: "Manage delivery locations",
-      href: "/profile/addresses"
+      subtitle: addressesLoading
+        ? "Loading delivery locations..."
+        : addresses.length > 0
+        ? `${addresses.length} ${addresses.length === 1 ? "address" : "addresses"} saved${primaryAddress ? ` • Default: ${primaryAddress.title}` : ""}`
+        : "Manage delivery locations",
+      href: "/profile/addresses",
+      badge: addresses.length > 0 ? `${addresses.length}` : undefined,
     }
   ];
 
@@ -68,17 +75,20 @@ const ProfilePage = () => {
     {
       icon: <MessageSquare className="w-5 h-5 text-blue-500" />,
       title: "Chat Support",
-      subtitle: "Live chat assistance"
+      subtitle: "Live chat assistance",
+      href: "/profile/support"
     },
     {
       icon: <HelpCircle className="w-5 h-5 text-green-500" />,
       title: "Help Center",
-      subtitle: "FAQs and guides"
+      subtitle: "Terms & GuideLines",
+      href: "/terms-condition"
     },
     {
       icon: <Calendar className="w-5 h-5 text-purple-500" />,
       title: "Book Service",
-      subtitle: "Schedule new service"
+      subtitle: "Schedule new service",
+      href: "/services"
     }
   ];
 
@@ -150,7 +160,14 @@ const ProfilePage = () => {
                             <p className="text-sm text-gray-600">{section.subtitle}</p>
                           </div>
                         </div>
-                        <ChevronRight className="w-5 h-5 text-gray-400" />
+                        <div className="flex items-center space-x-2">
+                          {section.badge && (
+                            <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-semibold rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                              {section.badge}
+                            </span>
+                          )}
+                          <ChevronRight className="w-5 h-5 text-gray-400" />
+                        </div>
                       </CardContent>
                     </Card>
                   </Link>
@@ -165,15 +182,17 @@ const ProfilePage = () => {
               <h2 className="text-xl font-bold text-gray-900 mb-6">Support & Services</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {supportSections.map((support, index) => (
-                  <Card key={index} className="hover:shadow-md transition-shadow duration-300 cursor-pointer border border-gray-100">
-                    <CardContent className="p-4 text-center">
-                      <div className="flex justify-center mb-3">
-                        {support.icon}
-                      </div>
-                      <h3 className="font-semibold text-gray-900 mb-1">{support.title}</h3>
-                      <p className="text-sm text-gray-600">{support.subtitle}</p>
-                    </CardContent>
-                  </Card>
+                  <Link key={index} href={support.href}>
+                    <Card className="hover:shadow-md transition-shadow duration-300 cursor-pointer border border-gray-100 h-full">
+                      <CardContent className="p-4 text-center">
+                        <div className="flex justify-center mb-3">
+                          {support.icon}
+                        </div>
+                        <h3 className="font-semibold text-gray-900 mb-1">{support.title}</h3>
+                        <p className="text-sm text-gray-600">{support.subtitle}</p>
+                      </CardContent>
+                    </Card>
+                  </Link>
                 ))}
               </div>
             </div>

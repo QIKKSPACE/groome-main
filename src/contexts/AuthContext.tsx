@@ -16,31 +16,46 @@ import {
   storeAccessToken,
   clearTokens,
 } from "../api/authService";
+import { isSameLocation, syncUserLocationToBackend } from "../api/userService";
+import {
+  addressService,
+  setStoredAddresses,
+  clearStoredAddresses,
+} from "../api/addressService";
+import { signInWithCredential, PhoneAuthProvider } from "firebase/auth";
+import { auth } from "@/lib/firebase";
+import axios from "axios";
 
-interface User {
+export interface User {
   id: string;
   name: string;
   email: string;
   phone: string;
   role?: string;
+  city?: string | null;
+  state?: string | null;
+  is_affiliate?: boolean;
+  affiliate_code?: string;
+  avatar?: string;
 }
 
-interface AuthContextType {
+export interface AuthContextType {
   user: User | null;
   accessToken: string | null;
   refreshToken: string | null;
   loading: boolean;
   error: string | null;
-  verifyOtp: (userData: any, otpCode: string) => Promise<void>;
+  verifyOtp: (userData: any, otpCode: string) => Promise<any>;
   login: (phone: string, password: string) => Promise<void>;
   refreshAccessToken: () => Promise<boolean>;
   logout: () => void;
   redirectPath: string | null;
   setRedirectPath: (path: string | null) => void;
+  acceptAffiliate: () => Promise<string | null>;
+  updateUserLocationState: (city: string, state: string) => void;
+  syncSavedLocationIfPending: (currentUser?: User | null) => Promise<void>;
 }
-import { signInWithCredential, PhoneAuthProvider } from "firebase/auth";
-import { auth } from "@/lib/firebase";
-import axios from "axios";
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
@@ -53,6 +68,48 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // ✅ Synchronize location saved in localStorage to backend if it's different from user's current city/state
+  const syncSavedLocationIfPending = useCallback(async (targetUser?: User | null) => {
+    const currentUser = targetUser || user;
+    if (!currentUser?.id) return;
+
+    try {
+      const saved = localStorage.getItem("userLocation");
+      if (!saved) return;
+
+      const parsed = JSON.parse(saved);
+      const city = parsed?.city?.trim();
+      const state = parsed?.state?.trim();
+
+      if (!city || !state) return;
+
+      // Check if user already has the same city and state (case-insensitive + trimmed)
+      if (isSameLocation(currentUser.city, currentUser.state, city, state)) {
+        return;
+      }
+
+      // Sync to backend database
+      await syncUserLocationToBackend(city, state, currentUser.id);
+
+      // Update in-memory user and localStorage
+      const updatedUser: User = { ...currentUser, city, state };
+      setUser(updatedUser);
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+    } catch (err) {
+      console.error("Failed to sync pending location to backend:", err);
+    }
+  }, [user]);
+
+  // ✅ Update local user location in state and localStorage
+  const updateUserLocationState = useCallback((city: string, state: string) => {
+    setUser((prev) => {
+      if (!prev) return null;
+      const updated: User = { ...prev, city: city.trim(), state: state.trim() };
+      localStorage.setItem("user", JSON.stringify(updated));
+      return updated;
+    });
+  }, []);
+
   // ✅ Load from storage on mount
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -60,9 +117,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const storedRedirect = localStorage.getItem("redirectPath");
 
     if (storedUser && accessToken && refreshToken) {
-      setUser(JSON.parse(storedUser));
-      setAccessToken(accessToken);
-      setRefreshToken(refreshToken);
+      try {
+        const parsedUser: User = JSON.parse(storedUser);
+        setUser(parsedUser);
+        setAccessToken(accessToken);
+        setRefreshToken(refreshToken);
+        syncSavedLocationIfPending(parsedUser);
+      } catch (err) {
+        console.error("Failed to parse stored user:", err);
+      }
     }
 
     if (storedRedirect) setRedirectPath(storedRedirect);
@@ -93,54 +156,63 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   // ✅ Verify OTP (Signup/Login)
-const verifyOtp = async (userData: any, firebaseToken: string) => {
-  setError(null);
+  const verifyOtp = async (userData: any, firebaseToken: string) => {
+    setError(null);
 
-  try {
-    // ✅ Check for referral in localStorage
-    const referralId = localStorage.getItem("referral_id");
+    try {
+      // ✅ Check for referral in localStorage
+      const referralId = localStorage.getItem("referral_id");
 
-    // ✅ Build payload
-    const payload: any = {
-      ...userData,
-      firebaseToken,
-      name: `${userData?.firstName || ""} ${userData?.lastName || ""}`.trim(),
-    };
+      // ✅ Build payload
+      const payload: any = {
+        ...userData,
+        firebaseToken,
+        name: `${userData?.firstName || ""} ${userData?.lastName || ""}`.trim(),
+      };
 
-    if (referralId) {
-      payload.parent_affiliate = referralId; // add parent_affiliate only if referral exists
+      if (referralId) {
+        payload.parent_affiliate = referralId; // add parent_affiliate only if referral exists
+      }
+
+      const res = await axios.post("https://api.thegroome.com/auth/signup", payload);
+
+      const { user: newUser, accessToken, refreshToken } = res.data;
+
+      if (res.status === 200 || res.status === 201) {
+        // ✅ Save user and tokens
+        setUser(newUser);
+        setAccessToken(accessToken);
+        setRefreshToken(refreshToken);
+        storeTokens(accessToken, refreshToken);
+        localStorage.setItem("user", JSON.stringify(newUser));
+
+        // ✅ Delete referral_id from localStorage after successful signup
+        if (referralId) localStorage.removeItem("referral_id");
+
+        // ✅ Sync location to backend if already set in storage and differs from user's record
+        await syncSavedLocationIfPending(newUser);
+
+        // ✅ Fetch all addresses once, save into localStorage
+        addressService.getAllAddresses().then((addrs) => setStoredAddresses(addrs)).catch((err) => console.warn("Failed to prefetch addresses on signup:", err));
+      }
+
+      return true; // ✅ success
+    } catch (err: any) {
+      console.error("OTP Verification Error:", err);
+      setError(err.response?.data?.message || "Server error.");
+      throw err; // propagate error
     }
-
-    const res = await axios.post("https://api.thegroome.com/auth/signup", payload);
-
-    const { user: newUser, accessToken, refreshToken } = res.data;
-
-    if (res.status === 200 || res.status === 201) {
-      // ✅ Save user and tokens
-      setUser(newUser);
-      setAccessToken(accessToken);
-      setRefreshToken(refreshToken);
-      storeTokens(accessToken, refreshToken);
-      localStorage.setItem("user", JSON.stringify(newUser));
-
-      // ✅ Delete referral_id from localStorage after successful signup
-      if (referralId) localStorage.removeItem("referral_id");
-    }
-
-    return true; // ✅ success
-  } catch (err: any) {
-    console.error("OTP Verification Error:", err);
-    setError(err.response?.data?.message || "Server error.");
-    throw err; // propagate error
-  }
-};
-
+  };
 
   // ✅ Login with phone + password
   const login = async (phone: string, password: string) => {
     setError(null);
     try {
-      const res = await apiClient.post("/auth/login", { phone, password },{useAuth:false});
+      const res = await apiClient.post(
+        "/auth/login",
+        { phone, password },
+        { useAuth: false } as any
+      );
       const { user: loggedUser, accessToken, refreshToken } = res.data;
 
       setUser(loggedUser);
@@ -148,6 +220,12 @@ const verifyOtp = async (userData: any, firebaseToken: string) => {
       setRefreshToken(refreshToken);
       storeTokens(accessToken, refreshToken);
       localStorage.setItem("user", JSON.stringify(loggedUser));
+
+      // ✅ Sync location to backend if already set in storage and differs from user's record
+      await syncSavedLocationIfPending(loggedUser);
+
+      // ✅ Fetch all addresses once, save into localStorage
+      addressService.getAllAddresses().then((addrs) => setStoredAddresses(addrs)).catch((err) => console.warn("Failed to prefetch addresses on login:", err));
 
       router.push(redirectPath || "/profile");
       localStorage.removeItem("redirectPath");
@@ -179,34 +257,35 @@ const verifyOtp = async (userData: any, firebaseToken: string) => {
       return false;
     }
   }, []);
-  
-const acceptAffiliate = async (): Promise<string | null> => {
-  if (!user) throw new Error("User not logged in");
 
-  try {
-    const res = await axios.post("https://api.thegroome.com/users/accept_affiliate", {
-      userId: user.id,
-    });
+  const acceptAffiliate = async (): Promise<string | null> => {
+    if (!user) throw new Error("User not logged in");
 
-    if (res.status !== 200) throw new Error("Failed to accept affiliate");
+    try {
+      const res = await axios.post("https://api.thegroome.com/users/accept_affiliate", {
+        userId: user.id,
+      });
 
-    const { affiliate_code } = res.data;
+      if (res.status !== 200) throw new Error("Failed to accept affiliate");
 
-    // Update user state & localStorage
-    const updatedUser = {
-      ...user,
-      is_affiliate: true,
-      affiliate_code,
-    };
-    setUser(updatedUser);
-    localStorage.setItem("user", JSON.stringify(updatedUser));
+      const { affiliate_code } = res.data;
 
-    return affiliate_code; // return the code if needed
-  } catch (err: any) {
-    console.error("Accept Affiliate Error:", err);
-    throw err;
-  }
-};
+      // Update user state & localStorage
+      const updatedUser: User = {
+        ...user,
+        is_affiliate: true,
+        affiliate_code,
+      };
+      setUser(updatedUser);
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+
+      return affiliate_code; // return the code if needed
+    } catch (err: any) {
+      console.error("Accept Affiliate Error:", err);
+      throw err;
+    }
+  };
+
   // ✅ Logout
   const logout = useCallback(() => {
     setUser(null);
@@ -215,6 +294,7 @@ const acceptAffiliate = async (): Promise<string | null> => {
     setRedirectPath(null);
 
     clearTokens();
+    clearStoredAddresses();
     router.push("/auth");
   }, [router]);
 
@@ -232,7 +312,9 @@ const acceptAffiliate = async (): Promise<string | null> => {
         logout,
         redirectPath,
         setRedirectPath,
-         acceptAffiliate, // ✅ added here
+        acceptAffiliate,
+        updateUserLocationState,
+        syncSavedLocationIfPending,
       }}
     >
       {children}
