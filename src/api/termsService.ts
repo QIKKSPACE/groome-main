@@ -161,3 +161,19 @@ export async function fetchTermsByType(
 
   return normalizeTermsResponse(response.data, normalizedType);
 }
+
+/**
+ * Fetch terms by userType with /terms/type/:userType fallback on 404
+ */
+export async function fetchTermsWithFallback(
+  userType: string = "USER"
+): Promise<TermsPayload> {
+  try {
+    return await fetchTerms(userType);
+  } catch (err: any) {
+    if (err?.response?.status === 404) {
+      return await fetchTermsByType(userType);
+    }
+    throw err;
+  }
+}

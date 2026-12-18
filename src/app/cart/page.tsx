@@ -30,9 +30,18 @@ export default function CartPage() {
   });
   const [showCheckoutForm, setShowCheckoutForm] = useState(false);
 
-  const subtotal = items.reduce((total, item) => total + (item.price * item.quantity), 0);
-  const discount = items.reduce((total, item) => total + ((item.originalPrice || item.price) - item.price) * item.quantity, 0);
-  const total = getTotalPrice();
+  const subtotal = getTotalPrice();
+  const mrpTotal = items.reduce(
+    (sum, item) =>
+      sum +
+      (item.originalPrice && item.originalPrice > item.price
+        ? item.originalPrice
+        : item.price) *
+        item.quantity,
+    0
+  );
+  const discount = mrpTotal - subtotal;
+  const total = subtotal;
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -148,12 +157,16 @@ export default function CartPage() {
                         <h3 className="text-base md:text-lg font-medium text-gray-900">{item.name}</h3>
                         <div className="mt-2 flex flex-col sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
                           <div className="flex items-center justify-center sm:justify-start space-x-2">
-                            <span className="text-lg font-bold text-gray-900">₹{item.price}</span>
-                            {item.originalPrice && <span className="text-sm text-gray-500 line-through">₹{item.originalPrice}</span>}
+                            <span className="text-lg font-bold text-gray-900">₹{item.price.toLocaleString("en-IN")}</span>
+                            {item.originalPrice && item.originalPrice > item.price && (
+                              <span className="text-sm text-gray-500 line-through">₹{item.originalPrice.toLocaleString("en-IN")}</span>
+                            )}
                           </div>
-                          <span className="text-sm text-green-600 font-medium">
-                            {item.originalPrice ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100) : 0}% OFF
-                          </span>
+                          {item.originalPrice && item.originalPrice > item.price && (
+                            <span className="text-sm text-green-600 font-medium">
+                              {Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)}% OFF
+                            </span>
+                          )}
                         </div>
 
                         {item.isPackage && item.bundledItems && item.bundledItems.length > 0 && (
@@ -219,14 +232,23 @@ export default function CartPage() {
                 <h2 className="text-lg font-medium text-gray-900 mb-4">Order Summary</h2>
                 
                 <div className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span>Subtotal</span>
-                    <span>₹{subtotal}</span>
-                  </div>
-                  <div className="flex justify-between text-sm text-green-600">
-                    <span>Discount</span>
-                    <span>-₹{discount}</span>
-                  </div>
+                  {discount > 0 ? (
+                    <>
+                      <div className="flex justify-between text-sm">
+                        <span>MRP Total</span>
+                        <span>₹{mrpTotal.toLocaleString("en-IN")}</span>
+                      </div>
+                      <div className="flex justify-between text-sm text-green-600">
+                        <span>Customer Savings</span>
+                        <span>-₹{discount.toLocaleString("en-IN")}</span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex justify-between text-sm">
+                      <span>Subtotal</span>
+                      <span>₹{subtotal.toLocaleString("en-IN")}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between text-sm">
                     <span>Shipping</span>
                     <span className="text-green-600">Free</span>
@@ -234,7 +256,7 @@ export default function CartPage() {
                   <div className="border-t border-gray-200 pt-3">
                     <div className="flex justify-between text-lg font-bold">
                       <span>Total</span>
-                      <span>₹{total}</span>
+                      <span>₹{total.toLocaleString("en-IN")}</span>
                     </div>
                   </div>
                 </div>

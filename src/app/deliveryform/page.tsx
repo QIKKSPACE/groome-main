@@ -5,6 +5,7 @@ import { FileUp, Loader2 } from "lucide-react";
 import { apiClient } from "@/api/apiClient";
 import { useToast } from "@/components/ui/toast";
 import { useAuth } from "@/contexts/AuthContext";
+import TermsAcceptanceCheckbox from "@/components/terms/TermsAcceptanceCheckbox";
 
 interface DeliveryFormData {
   riderName: string;
@@ -29,6 +30,7 @@ export default function DeliveryForm() {
   const [zipLoading, setZipLoading] = useState(false);
   const [zipError, setZipError] = useState("");
   const [isZipValid, setIsZipValid] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const { showToast } = useToast();
 const { login, redirectPath, setRedirectPath, error: authError } = useAuth();
   
@@ -80,6 +82,10 @@ const { login, redirectPath, setRedirectPath, error: authError } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      showToast("Please accept the Driver Terms and Conditions.", "error");
+      return;
+    }
     setLoading(true);
 
     try {
@@ -211,6 +217,15 @@ const { login, redirectPath, setRedirectPath, error: authError } = useAuth();
             <input type="file" name="dlImage" onChange={handleChange} className="text-sm" />
           </div>
         </div>
+
+        {/* Mandatory Driver Terms & Conditions */}
+        <TermsAcceptanceCheckbox
+          id="driverTerms"
+          userType="DRIVER"
+          roleLabel="Driver"
+          checked={acceptedTerms}
+          onChange={setAcceptedTerms}
+        />
 
         {/* Submit */}
         <button

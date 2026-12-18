@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Instagram, Play } from "lucide-react";
+import { Instagram, Play, CalendarCheck } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function InfluencerPage() {
   const { id } = useParams();
+  const router = useRouter();
+  const { user, loading: authLoading, setRedirectPath } = useAuth();
 
   const [influencer, setInfluencer] = useState<any>(null);
   const [activeVideo, setActiveVideo] = useState<any>(null);
@@ -31,8 +34,57 @@ export default function InfluencerPage() {
   if (!influencer)
     return <p className="text-center mt-24">Influencer not found</p>;
 
+  const handleRequestBooking = () => {
+    if (authLoading) return;
+
+    const query = new URLSearchParams();
+    if (influencer?.booking_price !== undefined && influencer?.booking_price !== null) {
+      query.set("amount", String(influencer.booking_price));
+    }
+    if (id) {
+      query.set("influencerId", String(id));
+    }
+    if (influencer?.name) {
+      query.set("influencerName", String(influencer.name));
+    }
+
+    const requestBookingPath = `/request-booking?${query.toString()}`;
+
+    if (!user) {
+      setRedirectPath(requestBookingPath);
+      router.push("/auth");
+      return;
+    }
+
+    router.push(requestBookingPath);
+  };
+
+  const handleMyBookings = () => {
+    if (authLoading) return;
+
+    if (!user) {
+      setRedirectPath("/influencer-bookings");
+      router.push("/auth");
+      return;
+    }
+
+    router.push("/influencer-bookings");
+  };
+
   return (
     <div className="max-w-6xl mx-auto px-4 pt-14 pb-32 space-y-20">
+      <div className="flex justify-end">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleMyBookings}
+          className="rounded-full px-5 py-2.5 text-sm font-medium bg-white/90 hover:bg-neutral-100 border-neutral-200 shadow-sm gap-2"
+        >
+          <CalendarCheck className="w-4 h-4" />
+          My Bookings
+        </Button>
+      </div>
+
       {/* 🎬 HERO REEL */}
       {activeVideo && (
         <div className="flex justify-center">
@@ -156,6 +208,7 @@ export default function InfluencerPage() {
 
             <Button
               size="lg"
+              onClick={handleRequestBooking}
               className="
                 w-full sm:w-auto
                 rounded-2xl px-10 py-6 text-base font-medium

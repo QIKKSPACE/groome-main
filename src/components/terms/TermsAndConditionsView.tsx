@@ -4,17 +4,18 @@ import React, { useState, useEffect, useCallback } from "react";
 import { AlertCircle, FileText, RefreshCw, ShieldCheck } from "lucide-react";
 import {
   TermsPayload,
-  fetchTerms,
-  fetchTermsByType,
+  fetchTermsWithFallback,
 } from "@/api/termsService";
 import TermsSectionCard from "./TermsSectionCard";
 
 interface TermsAndConditionsViewProps {
   userType?: string;
+  embedded?: boolean;
 }
 
 export default function TermsAndConditionsView({
   userType = "USER",
+  embedded = false,
 }: TermsAndConditionsViewProps) {
   const [terms, setTerms] = useState<TermsPayload | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -24,16 +25,7 @@ export default function TermsAndConditionsView({
     setIsLoading(true);
     setError(null);
     try {
-      let data: TermsPayload;
-      try {
-        data = await fetchTerms(userType);
-      } catch (err: any) {
-        if (err?.response?.status === 404) {
-          data = await fetchTermsByType(userType);
-        } else {
-          throw err;
-        }
-      }
+      const data = await fetchTermsWithFallback(userType);
       setTerms(data);
     } catch (err: any) {
       setError(
@@ -61,30 +53,43 @@ export default function TermsAndConditionsView({
   })();
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-10 sm:py-14 text-slate-800 mb-20">
-      {/* Modern Header Card */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs mb-6 sm:mb-8 relative overflow-hidden">
-        <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500" />
+    <div
+      className={
+        embedded
+          ? "text-slate-800"
+          : "max-w-4xl mx-auto px-4 py-10 sm:py-14 text-slate-800 mb-20"
+      }
+    >
+      {/* Modern Header Card (standalone page only) */}
+      {!embedded && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs mb-6 sm:mb-8 relative overflow-hidden">
+          <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500" />
 
-        <div className="flex flex-wrap items-center gap-2 mb-3">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            Legal Agreement
-          </span>
-          {terms?.version && (
-            <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full">
-              Version {terms.version}
+          <div className="flex flex-wrap items-center gap-2 mb-3">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+              Legal Agreement
             </span>
-          )}
+            {terms?.version && (
+              <span className="text-[11px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full">
+                Version {terms.version}
+              </span>
+            )}
+          </div>
+
+          <h1 className="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight mb-2">
+            {"Terms & Conditions & GuideLines "}
+          </h1>
         </div>
+      )}
 
-        <h1 className="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight mb-2">
-          { "Terms & Conditions & GuideLines "}
-        </h1>
-
-      
-
-      </div>
+      {embedded && terms?.version && (
+        <div className="flex justify-center mb-4">
+          <span className="text-[11px] font-semibold text-slate-600 bg-white border border-slate-200 px-3 py-1 rounded-full">
+            Version {terms.version}
+          </span>
+        </div>
+      )}
 
       {/* Body States */}
       {isLoading ? (

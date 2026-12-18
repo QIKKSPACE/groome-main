@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { WebflowContext } from "@/contexts/WebflowContext";
 import { apiClient } from "@/api/apiClient";
 import { useToast } from "@/components/ui/toast";
+import TermsAcceptanceCheckbox from "@/components/terms/TermsAcceptanceCheckbox";
 
 interface FormData {
   firmName: string;
@@ -32,6 +33,7 @@ export default function ManufacturerForm() {
   const [zipLoading, setZipLoading] = useState(false);
   const [zipError, setZipError] = useState("");
   const [isZipValid, setIsZipValid] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 const { login, redirectPath, setRedirectPath, error: authError } = useAuth();
   
   useEffect(() => {
@@ -100,6 +102,10 @@ const { login, redirectPath, setRedirectPath, error: authError } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      showToast("Please accept the Manufacturer Terms and Conditions.", "error");
+      return;
+    }
     setLoading(true);
 
     try {
@@ -264,6 +270,15 @@ const { login, redirectPath, setRedirectPath, error: authError } = useAuth();
             <p className="text-gray-500 text-sm">No products available.</p>
           )}
         </div>
+
+        {/* Mandatory Manufacturer Terms & Conditions */}
+        <TermsAcceptanceCheckbox
+          id="manufacturerTerms"
+          userType="MANUFACTURER"
+          roleLabel="Manufacturer"
+          checked={acceptedTerms}
+          onChange={setAcceptedTerms}
+        />
 
         {/* Submit */}
         <button

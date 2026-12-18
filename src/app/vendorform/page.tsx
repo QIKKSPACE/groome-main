@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useContext } from "react";
+import Link from "next/link";
 import { Loader2, FileUp, Search } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { WebflowContext } from "@/contexts/WebflowContext"; // ✅ Import your Webflow context
@@ -45,6 +46,7 @@ const { showToast } = useToast();
   const [zipError, setZipError] = useState("");
   const [isZipValid, setIsZipValid] = useState(false);
   const [isListedOnGoogle, setIsListedOnGoogle] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   // Google Maps autocomplete state
   const [googleSearch, setGoogleSearch] = useState("");
@@ -158,6 +160,10 @@ const fetchPlaceDetails = async (place: PlaceSuggestion) => {
 // ✅ Fix: stringify service_ids in FormData
 const handleSubmit = async (e: React.FormEvent) => {
   e.preventDefault();
+  if (!acceptedTerms) {
+    showToast("Please accept the Vendor Terms and Conditions.", "error");
+    return;
+  }
   setLoading(true);
 
   try {
@@ -481,6 +487,29 @@ const handleSubmit = async (e: React.FormEvent) => {
             <FileUp className="text-gray-500 w-5 h-5 mr-2" />
             <input type="file" name="shopActFile" onChange={handleChange} className="text-sm" />
           </div>
+        </div>
+
+        {/* Mandatory Vendor Terms & Conditions */}
+        <div className="flex items-start gap-2.5 pt-2">
+          <input
+            type="checkbox"
+            id="vendorTerms"
+            checked={acceptedTerms}
+            onChange={(e) => setAcceptedTerms(e.target.checked)}
+            required
+            className="mt-0.5 h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+          />
+          <label htmlFor="vendorTerms" className="text-sm text-gray-700 cursor-pointer">
+            I accept Vendor{" "}
+            <Link
+              href="/terms-condition?userType=vendor"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-blue-600 hover:text-blue-700 underline font-medium"
+            >
+              Terms and Conditions
+            </Link>
+          </label>
         </div>
 
         {/* Submit */}

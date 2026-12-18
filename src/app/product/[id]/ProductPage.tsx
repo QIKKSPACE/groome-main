@@ -26,6 +26,7 @@ import { useToast } from "@/components/ui/toast";
 import Footer from "@/components/sections/footer";
 import ProductPackagesWidget from "@/components/ProductPackagesWidget";
 import { useAuth } from "@/contexts/AuthContext";
+import { resolveProductPricing } from "@/lib/pricing";
 
 interface ProductImage {
   id: string;
@@ -40,11 +41,15 @@ interface ProductData {
   description: string;
   price: string;
   selling_price: string;
+  customer_final_price?: string | number | null;
+  customer_facing_price?: string | number | null;
   stock_quantity: number;
   status: string;
   category_name?: string;
   sub_category_name?: string;
+  mall_id?: string | null;
   mall_name?: string;
+  is_mall_product?: boolean;
   quality_tier?: string;
   images: ProductImage[];
 }
@@ -113,14 +118,15 @@ const ProductPage = () => {
     return `${BACKEND_URL}${urlPath.startsWith("/") ? "" : "/"}${urlPath}`;
   };
 
-  const originalPrice = product ? parseFloat(product.price) : 0;
-  const currentPrice = product?.selling_price ? parseFloat(product.selling_price) : originalPrice;
+  const {
+    isMallProduct,
+    sellingPrice: currentPrice,
+    mrpPrice,
+    savingsAmount,
+    savingsPercent: discountPercentage,
+  } = resolveProductPricing(product);
+  const originalPrice = mrpPrice ?? 0;
   const inStock = !!product && product.stock_quantity > 0 && product.status === "active";
-
-  const discountPercentage =
-    originalPrice > currentPrice
-      ? Math.round(((originalPrice - currentPrice) / originalPrice) * 100)
-      : 0;
 
   const mainImage =
     product?.images && product.images.length > 0
@@ -132,17 +138,26 @@ const ProductPage = () => {
 
     setIsAdding(true);
     setTimeout(() => {
-      addToCart({
-        id: product.id,
-        name: product.name,
-        image: mainImage,
-        price: currentPrice,
-        originalPrice: originalPrice > currentPrice ? originalPrice : undefined,
-        inStock: inStock,
-        quantity: quantity,
-      });
+      addToCart(
+        {
+          id: product.id,
+          name: product.name,
+          image: mainImage,
+          price: currentPrice,
+          originalPrice: mrpPrice ?? undefined,
+          inStock: inStock,
+          quantity: quantity,
+          vendorName: product.mall_name,
+          isMallProduct,
+        },
+        { replaceQuantity: isItemInCart }
+      );
 
-      showToast(`${product.name} added to your bag.`);
+      showToast(
+        isItemInCart
+          ? `${product.name} updated in your bag.`
+          : `${product.name} added to your bag.`
+      );
       setIsAdding(false);
     }, 350);
   };
@@ -215,7 +230,7 @@ const ProductPage = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#FBFBFB] text-gray-900 font-sans antialiased pb-20 lg:pb-12">
+    <div className="min-h-screen bg-[#FBFBFB] text-gray-900 font-sans antialiased pb-36 md:pb-20 lg:pb-12">
       {/* Top Breadcrumbs */}
       <div className="border-b border-gray-200/70 bg-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-3.5 max-w-7xl flex items-center justify-between">
@@ -370,16 +385,17 @@ const ProductPage = () => {
                 <span className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
                   ₹{currentPrice.toLocaleString("en-IN")}
                 </span>
-                {originalPrice > currentPrice && (
+                {mrpPrice !== null && (
                   <span className="text-base text-gray-400 line-through font-medium">
                     ₹{originalPrice.toLocaleString("en-IN")}
                   </span>
                 )}
               </div>
 
-              {discountPercentage > 0 && (
+              {mrpPrice !== null && savingsAmount > 0 && (
                 <span className="text-xs font-bold text-emerald-700 bg-emerald-100/70 px-2.5 py-1 rounded-full">
-                  Save ₹{(originalPrice - currentPrice).toLocaleString("en-IN")}
+                  Save ₹{savingsAmount.toLocaleString("en-IN")}
+                  {discountPercentage > 0 ? ` (${discountPercentage}% OFF)` : ""}
                 </span>
               )}
             </div>
@@ -551,7 +567,7 @@ const ProductPage = () => {
 
               <div className="flex justify-between py-1.5 border-b border-gray-200/60 text-xs">
                 <span className="text-gray-500">Stock Availability</span>
-                <span className="font-medium text-gray-900">{product.stock_quantity} units available</span>
+                <span className="font-medium text-gray-900">{product.stock_quantity > 0 ? `In Stock` : "Out of stock"}</span>
               </div>
 
               {product.mall_name && (
@@ -566,14 +582,14 @@ const ProductPage = () => {
       </main>
 
       {/* Floating Sticky Mobile Buy Bar */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200/80 p-3.5 z-40 flex items-center justify-between gap-4 shadow-lg">
+      <div className="lg:hidden fixed bottom-[68px] md:bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-200/80 p-3.5 z-40 flex items-center justify-between gap-4 shadow-lg">
         <div className="min-w-0">
           <p className="text-[11px] text-gray-500 truncate max-w-[150px]">{product.name}</p>
           <div className="flex items-baseline gap-1.5">
             <span className="text-base font-bold text-gray-900">
               ₹{currentPrice.toLocaleString("en-IN")}
             </span>
-            {originalPrice > currentPrice && (
+            {mrpPrice !== null && (
               <span className="text-xs text-gray-400 line-through">
                 ₹{originalPrice.toLocaleString("en-IN")}
               </span>

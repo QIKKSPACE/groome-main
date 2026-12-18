@@ -6,6 +6,7 @@ import { apiClient } from "@/api/apiClient";
 import { useToast } from "@/components/ui/toast";
 import { WebflowContext } from "@/contexts/WebflowContext"; // ✅ import context
 import { useAuth } from "@/contexts/AuthContext";
+import TermsAcceptanceCheckbox from "@/components/terms/TermsAcceptanceCheckbox";
 
 interface FormData {
   name: string;
@@ -29,6 +30,7 @@ export default function FranchiseForm() {
   const [loading, setLoading] = useState(false);
   const [zipError, setZipError] = useState("");
   const [isZipValid, setIsZipValid] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
     const { login, redirectPath, setRedirectPath, error: authError } = useAuth();
   
   useEffect(() => {
@@ -80,6 +82,10 @@ export default function FranchiseForm() {
   // 🔹 Submit form
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedTerms) {
+      showToast("Please accept the Franchise Terms and Conditions.", "error");
+      return;
+    }
     setLoading(true);
 
     try {
@@ -107,6 +113,7 @@ export default function FranchiseForm() {
         address: "",
         franchiseTypeId: "",
       });
+      setAcceptedTerms(false);
     } catch (err: any) {
       console.error("❌ Error submitting form:", err);
       showToast(`${err?.response?.data?.message || "Something went wrong."}`, "error");
@@ -224,6 +231,15 @@ export default function FranchiseForm() {
           </select>
           {webflowError && <p className="text-red-500 text-sm mt-1">Failed to load franchise types.</p>}
         </div>
+
+        {/* Mandatory Franchise Terms & Conditions */}
+        <TermsAcceptanceCheckbox
+          id="franchiseTerms"
+          userType="FRANCHISE"
+          roleLabel="Franchise"
+          checked={acceptedTerms}
+          onChange={setAcceptedTerms}
+        />
 
         {/* Submit */}
         <button

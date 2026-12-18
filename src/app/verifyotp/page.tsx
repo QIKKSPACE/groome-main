@@ -28,7 +28,7 @@ const verificationId = searchParams.get("vid");
     firstName: searchParams.get("firstName") || "",
     lastName: searchParams.get("lastName") || "",
     password: searchParams.get("password") || "",
-    
+    referralCode: searchParams.get("referralCode") || "",
   };
 
   // Prevent back navigation before 30s

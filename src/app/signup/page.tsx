@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { Eye, EyeOff, Mail, Phone, Lock, ArrowLeft, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, Mail, Phone, Lock, ArrowLeft, AlertCircle, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,9 +23,11 @@ const SignupPage = () => {
     phone: "",
     password: "",
     confirmPassword: "",
+    referralCode: "",
     accountType: "customer",
   });
 
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -61,6 +63,9 @@ const SignupPage = () => {
       newErrors.confirmPassword = "Please confirm your password";
     else if (signupData.password !== signupData.confirmPassword)
       newErrors.confirmPassword = "Passwords do not match";
+
+    if (!acceptedTerms)
+      newErrors.terms = "You must agree to the Terms and Conditions";
 
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -108,13 +113,17 @@ console.log("Recaptcha verifier:", window.recaptchaVerifier);
     );
 
     // STEP 4 → Redirect to OTP screen
+    const trimmedReferralCode = signupData.referralCode.trim();
     router.push(
       `/verifyotp?vid=${confirmation.verificationId}` +
       `&phone=${signupData.phone}` +
       `&email=${signupData.email}` +
       `&firstName=${signupData.firstName}` +
       `&lastName=${signupData.lastName}` +
-      `&password=${signupData.password}`
+      `&password=${signupData.password}` +
+      (trimmedReferralCode
+        ? `&referralCode=${encodeURIComponent(trimmedReferralCode)}`
+        : "")
     );
 
   } catch (error: any) {
@@ -289,6 +298,55 @@ console.log("Recaptcha verifier:", window.recaptchaVerifier);
               </div>
               {errors.confirmPassword && (
                 <p className="text-red-500 text-xs mt-1">{errors.confirmPassword}</p>
+              )}
+            </div>
+
+            {/* Reference CR Code */}
+            <div className="space-y-2">
+              <Label htmlFor="referralCode">Enter Reference CR code if any</Label>
+              <div className="relative">
+                <Tag className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
+                <Input
+                  id="referralCode"
+                  type="text"
+                  placeholder="Enter CR code (optional)"
+                  value={signupData.referralCode}
+                  onChange={(e) => handleSignupInputChange("referralCode", e.target.value)}
+                  className="pl-10 h-12 bg-gray-50 border-gray-200 rounded-xl focus:ring-blue-500"
+                />
+              </div>
+            </div>
+
+            {/* Terms and Conditions */}
+            <div className="space-y-1 pt-1">
+              <div className="flex items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  id="signupTerms"
+                  checked={acceptedTerms}
+                  onChange={(e) => {
+                    setAcceptedTerms(e.target.checked);
+                    if (errors.terms) {
+                      setErrors((prev) => ({ ...prev, terms: "" }));
+                    }
+                  }}
+                  required
+                  className="mt-0.5 h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer"
+                />
+                <label htmlFor="signupTerms" className="text-sm text-gray-700 cursor-pointer">
+                  I agree{" "}
+                  <Link
+                    href="/terms-condition"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-blue-600 hover:text-blue-700 underline font-medium"
+                  >
+                    Terms and Conditions
+                  </Link>
+                </label>
+              </div>
+              {errors.terms && (
+                <p className="text-red-500 text-xs mt-1">{errors.terms}</p>
               )}
             </div>
 

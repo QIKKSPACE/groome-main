@@ -19,6 +19,7 @@ export interface CartItem {
   originalPrice?: number;
   quantity: number;
   inStock: boolean;
+  isMallProduct?: boolean;
   isPackage?: boolean;
   packageId?: string;
   packageType?: string;
@@ -28,7 +29,10 @@ export interface CartItem {
 
 interface CartContextType {
   items: CartItem[];
-  addToCart: (item: (Omit<CartItem, 'quantity'> & { quantity?: number }) | CartItem) => void;
+  addToCart: (
+    item: (Omit<CartItem, 'quantity'> & { quantity?: number }) | CartItem,
+    options?: { replaceQuantity?: boolean }
+  ) => void;
   removeFromCart: (id: number | string) => void;
   updateQuantity: (id: number | string, quantity: number) => void;
   clearCart: () => void;
@@ -62,14 +66,21 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.setItem('cart', JSON.stringify(items));
   }, [items]);
 
-  const addToCart = (item: (Omit<CartItem, 'quantity'> & { quantity?: number }) | CartItem) => {
+  const addToCart = (
+    item: (Omit<CartItem, 'quantity'> & { quantity?: number }) | CartItem,
+    options?: { replaceQuantity?: boolean }
+  ) => {
     const qtyToAdd = (item as any).quantity && (item as any).quantity > 0 ? (item as any).quantity : 1;
     setItems(prevItems => {
       const existingItem = prevItems.find(cartItem => String(cartItem.id) === String(item.id));
       if (existingItem) {
         return prevItems.map(cartItem =>
           String(cartItem.id) === String(item.id)
-            ? { ...cartItem, quantity: cartItem.quantity + qtyToAdd }
+            ? {
+                ...cartItem,
+                ...item,
+                quantity: options?.replaceQuantity ? qtyToAdd : cartItem.quantity + qtyToAdd,
+              }
             : cartItem
         );
       } else {
@@ -79,7 +90,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const removeFromCart = (id: number | string) => {
-    setItems(prevItems => prevItems.filter(item => item.id !== id));
+    setItems(prevItems => prevItems.filter(item => String(item.id) !== String(id)));
   };
 
   const updateQuantity = (id: number | string, quantity: number) => {
@@ -89,7 +100,7 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     setItems(prevItems =>
       prevItems.map(item =>
-        item.id === id ? { ...item, quantity } : item
+        String(item.id) === String(id) ? { ...item, quantity } : item
       )
     );
   };

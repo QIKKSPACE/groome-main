@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { FileUp } from "lucide-react";
 import { useToast } from "@/components/ui/toast";
 import { apiClient } from "@/api/apiClient";
+import TermsAcceptanceCheckbox from "@/components/terms/TermsAcceptanceCheckbox";
 
 interface InfluencerFormData {
   name: string;
@@ -61,6 +62,7 @@ export default function InfluencerForm() {
   });
 
   const [loading, setLoading] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const { showToast } = useToast();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -103,6 +105,11 @@ export default function InfluencerForm() {
 
     if (!form.consent) {
       showToast("⚠️ You must give consent to proceed.", "error");
+      return;
+    }
+
+    if (!acceptedTerms) {
+      showToast("Please accept the Creator Terms and Conditions.", "error");
       return;
     }
 
@@ -290,6 +297,15 @@ export default function InfluencerForm() {
             I confirm to join <strong>Groome</strong> as an influencer and consent to allow Groome to use my Images & Videos for promotional purposes wherever required.
           </label>
         </div>
+
+        {/* Mandatory Creator Terms & Conditions */}
+        <TermsAcceptanceCheckbox
+          id="creatorTerms"
+          userType="CREATOR"
+          roleLabel="Creator"
+          checked={acceptedTerms}
+          onChange={setAcceptedTerms}
+        />
 
         {/* Submit */}
         <button

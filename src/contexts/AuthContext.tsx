@@ -53,6 +53,7 @@ export interface AuthContextType {
   setRedirectPath: (path: string | null) => void;
   acceptAffiliate: () => Promise<string | null>;
   updateUserLocationState: (city: string, state: string) => void;
+  updateUserProfileState: (updatedFields: Partial<User>) => void;
   syncSavedLocationIfPending: (currentUser?: User | null) => Promise<void>;
 }
 
@@ -110,6 +111,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     });
   }, []);
 
+  // ✅ Update local user profile fields (e.g. name, email) in state and localStorage
+  const updateUserProfileState = useCallback((updatedFields: Partial<User>) => {
+    setUser((prev) => {
+      if (!prev) return null;
+      const updated: User = { ...prev, ...updatedFields };
+      localStorage.setItem("user", JSON.stringify(updated));
+      return updated;
+    });
+  }, []);
+
   // ✅ Load from storage on mount
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
@@ -160,18 +171,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setError(null);
 
     try {
-      // ✅ Check for referral in localStorage
-      const referralId = localStorage.getItem("referral_id");
+      // ✅ Resolve referral code: manual code on signup overrides captured localStorage referral_id
+      const { referralCode, ...restUserData } = userData || {};
+      const manualReferral = typeof referralCode === "string" ? referralCode.trim() : "";
+      const capturedReferral = localStorage.getItem("referral_id");
+      const effectiveReferral = manualReferral || capturedReferral;
 
       // ✅ Build payload
       const payload: any = {
-        ...userData,
+        ...restUserData,
         firebaseToken,
         name: `${userData?.firstName || ""} ${userData?.lastName || ""}`.trim(),
       };
 
-      if (referralId) {
-        payload.parent_affiliate = referralId; // add parent_affiliate only if referral exists
+      if (effectiveReferral) {
+        payload.parent_affiliate = effectiveReferral; // add parent_affiliate only if referral exists
       }
 
       const res = await axios.post("https://api.thegroome.com/auth/signup", payload);
@@ -187,7 +201,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         localStorage.setItem("user", JSON.stringify(newUser));
 
         // ✅ Delete referral_id from localStorage after successful signup
-        if (referralId) localStorage.removeItem("referral_id");
+        if (capturedReferral) localStorage.removeItem("referral_id");
 
         // ✅ Sync location to backend if already set in storage and differs from user's record
         await syncSavedLocationIfPending(newUser);
@@ -314,6 +328,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setRedirectPath,
         acceptAffiliate,
         updateUserLocationState,
+        updateUserProfileState,
         syncSavedLocationIfPending,
       }}
     >

@@ -4,6 +4,8 @@ export interface MallProduct {
   description?: string;
   price: number;
   selling_price?: number;
+  customer_final_price?: number | string;
+  customer_facing_price?: number | string;
   stock_quantity?: number;
   status?: string;
   listed_at?: string;

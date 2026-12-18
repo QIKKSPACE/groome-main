@@ -31,11 +31,14 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useAddress } from "@/contexts/AddressContext";
 import AffiliateTab from "@/components/AffiliateTab";
+import { EditProfileDialog } from "@/components/profile/EditProfileDialog";
+import { ChangePasswordCard } from "@/components/profile/ChangePasswordCard";
 
 const ProfilePage = () => {
   const { user, logout } = useAuth(); // Get user from Auth context
   const { addresses, primaryAddress, loading: addressesLoading } = useAddress();
   const [activeTab, setActiveTab] = useState<"profile" | "affiliate">("profile");
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   console.log(user)
   useEffect(() => {
     if (!user) {
@@ -138,7 +141,18 @@ const ProfilePage = () => {
                   <h1 className="text-2xl md:text-3xl font-bold text-white mb-1">
                     Welcome back, {user.name}!
                   </h1>
-                  <p className="text-gray-300 mb-2">{user.email}</p>
+                  <div className="flex flex-wrap items-center gap-2 mb-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditProfileOpen(true)}
+                      className="inline-flex items-center gap-1 rounded-md bg-white/15 hover:bg-white/25 px-2.5 py-1 text-xs font-medium text-white transition-colors"
+                      aria-label="Edit name and email"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                    <p className="text-gray-300">{user.email}</p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -173,6 +187,14 @@ const ProfilePage = () => {
                   </Link>
                 ))}
               </div>
+            </div>
+          </section>
+
+          {/* Change Password Section */}
+          <section className="py-6 px-5">
+            <div className="container mx-auto max-w-4xl">
+              <h2 className="text-xl font-bold text-gray-900 mb-6">Security</h2>
+              <ChangePasswordCard />
             </div>
           </section>
 
@@ -220,6 +242,11 @@ const ProfilePage = () => {
               </Card>
             </div>
           </section>
+
+          <EditProfileDialog
+            open={editProfileOpen}
+            onOpenChange={setEditProfileOpen}
+          />
         </>
       ) : (
       <AffiliateTab />

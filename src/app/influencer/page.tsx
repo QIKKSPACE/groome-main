@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import Footer from "@/components/sections/footer";
 import { useAuth } from "@/contexts/AuthContext";
+import TermsAndConditionsView from "@/components/terms/TermsAndConditionsView";
 
 const InfluencerPage = () => {
   const router = useRouter();
@@ -177,6 +178,16 @@ const InfluencerPage = () => {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Terms & Conditions Section */}
+      <section id="terms-and-conditions" className="py-20 px-5 bg-gray-50">
+        <div className="container mx-auto max-w-4xl">
+          <h2 className="text-3xl md:text-4xl font-bold text-center mb-12 text-gray-900">
+            Terms &amp; Conditions
+          </h2>
+          <TermsAndConditionsView userType="INFLUENCER" embedded />
         </div>
       </section>
 

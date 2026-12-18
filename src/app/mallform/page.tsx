@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { apiClient } from "@/api/apiClient";
 import { useToast } from "@/components/ui/toast";
 import { WebflowContext } from "@/contexts/WebflowContext";
+import TermsAcceptanceCheckbox from "@/components/terms/TermsAcceptanceCheckbox";
 
 interface FormData {
   shopName: string;
@@ -42,6 +43,7 @@ export default function MallForm() {
   const [zipError, setZipError] = useState("");
   const [isZipValid, setIsZipValid] = useState(false);
   const [isListedOnGoogle, setIsListedOnGoogle] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [googleSearch, setGoogleSearch] = useState("");
   const [autocompleteResults, setAutocompleteResults] = useState<PlaceSuggestion[]>([]);
@@ -150,6 +152,10 @@ const parentCategories = categories.filter(
 
  const handleSubmit = async (e: React.FormEvent) => {
   e.preventDefault();
+  if (!acceptedTerms) {
+    showToast("Please accept the Mall Terms and Conditions.", "error");
+    return;
+  }
   setLoading(true);
 
   try {
@@ -387,6 +393,15 @@ const parentCategories = categories.filter(
             <input type="file" name="shopActFile" onChange={handleChange} className="text-sm" />
           </div>
         </div>
+
+        {/* Mandatory Mall Terms & Conditions */}
+        <TermsAcceptanceCheckbox
+          id="mallTerms"
+          userType="MALL"
+          roleLabel="Mall"
+          checked={acceptedTerms}
+          onChange={setAcceptedTerms}
+        />
 
         {/* Submit */}
         <button

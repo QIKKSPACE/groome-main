@@ -19,6 +19,7 @@ import { useCart } from "@/contexts/CartContext";
 import { useToast } from "@/components/ui/toast";
 import { useMalls } from "@/contexts/MallContext";
 import { NearbyMall, MallProduct } from "@/types/mall";
+import { resolveProductPricing } from "@/lib/pricing";
 import AskLocation from "./AskLocation";
 
 const API_BASE = "https://api.thegroome.com";
@@ -164,21 +165,20 @@ const LocationRequestMallPage: React.FC = () => {
     e.preventDefault();
     e.stopPropagation();
 
-    const price = Number(product.selling_price || product.price || 0);
-    const originalPrice =
-      product.selling_price && product.price > product.selling_price
-        ? Number(product.price)
-        : undefined;
+    const { sellingPrice, mrpPrice } = resolveProductPricing(product, {
+      forceMall: true,
+    });
 
     addToCart({
       id: product.id,
       name: product.name,
       image: formatImageUrl(product.image),
-      price,
-      originalPrice,
+      price: sellingPrice,
+      originalPrice: mrpPrice ?? undefined,
       inStock:
         (product.stock_quantity ?? 1) > 0 && product.status !== "inactive",
       vendorName: mallName,
+      isMallProduct: true,
     });
 
     showToast(`${product.name} added to cart!`, "success");
@@ -477,28 +477,23 @@ const LocationRequestMallPage: React.FC = () => {
                 </div>
 
                 {/* Products Section */}
-                <div className="p-6 sm:p-8 bg-white">
+                <div className="p-3.5 sm:p-8 bg-white">
                   {!hasProducts ? (
                     <div className="bg-stone-50 rounded-2xl p-8 text-center text-stone-400 text-sm">
                       <ShoppingBag size={28} className="mx-auto mb-2 text-stone-300" />
                       No products currently listed in this mall.
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 sm:gap-6">
+                    <div className="grid grid-cols-1 min-[380px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
                       {mall.products?.map((product) => {
-                        const sellingPrice = Number(
-                          product.selling_price || product.price || 0
-                        );
-                        const originalPrice = Number(product.price || 0);
+                        const {
+                          sellingPrice,
+                          mrpPrice,
+                          savingsAmount,
+                          savingsPercent,
+                        } = resolveProductPricing(product, { forceMall: true });
                         const hasDiscount =
-                          product.selling_price != null &&
-                          originalPrice > sellingPrice;
-                        const discountPct = hasDiscount
-                          ? Math.round(
-                              ((originalPrice - sellingPrice) / originalPrice) *
-                                100
-                            )
-                          : 0;
+                          mrpPrice !== null && savingsAmount > 0;
 
                         const isOutOfStock =
                           (product.stock_quantity ?? 1) <= 0 ||
@@ -507,11 +502,11 @@ const LocationRequestMallPage: React.FC = () => {
                         return (
                           <div
                             key={product.id}
-                            className="group bg-white rounded-2xl border border-stone-200/90 hover:border-stone-400 hover:shadow-lg transition-all duration-300 overflow-hidden flex flex-col justify-between"
+                            className="group bg-white rounded-2xl border border-stone-200/90 hover:border-stone-400 hover:shadow-lg transition-all duration-300 flex flex-col justify-between"
                           >
                             <Link
                               href={`/product/${product.id}`}
-                              className="block p-3.5"
+                              className="block p-3 sm:p-3.5 flex-1"
                             >
                               {/* Product Image */}
                               <div className="relative w-full aspect-square bg-stone-50 rounded-xl overflow-hidden mb-3">
@@ -525,9 +520,9 @@ const LocationRequestMallPage: React.FC = () => {
                                   }}
                                 />
 
-                                {hasDiscount && (
+                                {hasDiscount && savingsPercent > 0 && (
                                   <span className="absolute top-2 right-2 bg-stone-900/90 backdrop-blur-md text-stone-100 text-[10px] font-bold tracking-wider px-2 py-0.5 rounded-full shadow-sm">
-                                    {discountPct}% OFF
+                                    {savingsPercent}% OFF
                                   </span>
                                 )}
 
@@ -554,21 +549,30 @@ const LocationRequestMallPage: React.FC = () => {
                                 </p>
                               )}
 
-                              {/* Price */}
-                              <div className="mt-3 flex items-baseline gap-2">
-                                <span className="text-base font-extrabold text-stone-900">
-                                  ₹{sellingPrice.toLocaleString("en-IN")}
-                                </span>
-                                {hasDiscount && (
-                                  <span className="text-xs text-stone-400 line-through">
-                                    ₹{originalPrice.toLocaleString("en-IN")}
+                              {/* Price & Customer Savings */}
+                              <div className="mt-3 space-y-1">
+                                <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5">
+                                  <span className="text-base font-extrabold text-stone-900">
+                                    ₹{sellingPrice.toLocaleString("en-IN")}
                                   </span>
+                                  {hasDiscount && mrpPrice !== null && (
+                                    <span className="text-xs text-stone-400 line-through">
+                                      ₹{mrpPrice.toLocaleString("en-IN")}
+                                    </span>
+                                  )}
+                                </div>
+                                {hasDiscount && (
+                                  <div>
+                                    <span className="inline-block text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 rounded-full">
+                                      You save ₹{savingsAmount.toLocaleString("en-IN")}
+                                    </span>
+                                  </div>
                                 )}
                               </div>
                             </Link>
 
                             {/* Add to Cart button */}
-                            <div className="p-3.5 pt-0">
+                            <div className="p-3 sm:p-3.5 pt-0">
                               <button
                                 type="button"
                                 disabled={isOutOfStock}
@@ -579,13 +583,13 @@ const LocationRequestMallPage: React.FC = () => {
                                     e
                                   )
                                 }
-                                className={`w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold tracking-wide transition-all duration-200 ${
+                                className={`w-full flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold tracking-wide transition-all duration-200 whitespace-nowrap ${
                                   isOutOfStock
-                                    ? "bg-stone-100 text-stone-400 cursor-not-allowed"
-                                    : "bg-stone-900 hover:bg-black text-white active:scale-95 shadow-sm"
+                                    ? "bg-stone-100 border border-stone-200 text-stone-500 cursor-not-allowed"
+                                    : "bg-stone-900 hover:bg-black text-white active:scale-95 shadow-sm cursor-pointer"
                                 }`}
                               >
-                                <ShoppingCart size={13} />
+                                <ShoppingCart size={13} className="shrink-0" />
                                 <span>
                                   {isOutOfStock ? "Out of Stock" : "Add to Cart"}
                                 </span>
